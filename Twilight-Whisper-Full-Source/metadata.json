@@ -1,0 +1,6 @@
+{
+  "name": "Twilight Whisper — Lời Thì Thầm Hoàng Hôn",
+  "description": "Kho lưu trữ nhân vật AI và cốt truyện Roleplay huyền ảo giữa ranh giới ngày và đêm.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

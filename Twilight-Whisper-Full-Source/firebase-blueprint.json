@@ -1,0 +1,425 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public website branding, logo, slogan, and introduction for Twilight Whisper.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Main website title."
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Vietnamese or secondary subtitle."
+        },
+        "slogan": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Poetic tagline displayed in the hero."
+        },
+        "introduction": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 3000,
+          "description": "Website introduction prose."
+        },
+        "logoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "URL or /api/media path for custom logo."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Atomic server write proof ticket ID."
+        }
+      },
+      "required": ["title", "subtitle", "slogan", "introduction", "logoUrl", "updatedAt", "lastTicketId"]
+    },
+    "SiteMeta": {
+      "title": "SiteMeta",
+      "description": "Public non-sensitive initialization status flag for admin bootstrap detection.",
+      "type": "object",
+      "properties": {
+        "adminConfigured": {
+          "type": "boolean",
+          "description": "Whether initial admin credentials have been established."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Atomic server write proof ticket ID."
+        }
+      },
+      "required": ["adminConfigured", "updatedAt", "lastTicketId"]
+    },
+    "PublicCharacter": {
+      "title": "PublicCharacter",
+      "description": "Publicly visible AI character profile and Roleplay links.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Character display name."
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Character genre or category."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600,
+          "description": "Short character introduction."
+        },
+        "story": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 25000,
+          "description": "Full character lore and storyline."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "1:1 square character portrait URL or /api/media path."
+        },
+        "roleplayLinks": {
+          "type": "array",
+          "description": "Up to 10 Roleplay platform links."
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether character is pinned to the top."
+        },
+        "isVisible": {
+          "type": "boolean",
+          "description": "Controls public visibility in security rules."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp."
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Atomic server write proof ticket ID."
+        }
+      },
+      "required": ["name", "genre", "summary", "story", "imageUrl", "roleplayLinks", "isPinned", "isVisible", "createdAt", "updatedAt", "lastTicketId"]
+    },
+    "AdminCharacter": {
+      "title": "AdminCharacter",
+      "description": "Full admin record of an AI character including hidden and deleted flags inside private vault.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "story": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 25000
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "roleplayLinks": {
+          "type": "array"
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "isHidden": {
+          "type": "boolean"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["name", "genre", "summary", "story", "imageUrl", "roleplayLinks", "isPinned", "isHidden", "isDeleted", "createdAt", "updatedAt", "lastTicketId"]
+    },
+    "BackgroundSettings": {
+      "title": "BackgroundSettings",
+      "description": "Publicly synced per-theme (light/dark) custom background media, visual adjustments, and ambient effect toggles.",
+      "type": "object",
+      "properties": {
+        "light": {
+          "type": "object",
+          "description": "Light mode background media and ambient effect configuration."
+        },
+        "dark": {
+          "type": "object",
+          "description": "Dark mode background media and ambient effect configuration."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["light", "dark", "updatedAt", "lastTicketId"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Uploaded image, GIF, or video asset manifest served via /api/media/:id.",
+      "type": "object",
+      "properties": {
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png", "image/gif", "video/mp4", "video/webm"]
+        },
+        "dataBase64": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 650000
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["mimeType", "dataBase64", "sizeBytes", "isPublic", "createdAt", "lastTicketId"]
+    },
+    "MediaChunk": {
+      "title": "MediaChunk",
+      "description": "Base64 chunk of a larger uploaded GIF or MP4/WebM background media file.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "dataBase64": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 650000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["index", "dataBase64", "createdAt", "lastTicketId"]
+    },
+    "AdminVault": {
+      "title": "AdminVault",
+      "description": "Server-only admin credential hash and private data vault identifier.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 256
+        },
+        "passwordSalt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "dataVaultId": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["username", "passwordHash", "passwordSalt", "dataVaultId", "updatedAt", "lastTicketId"]
+    },
+    "ServerGate": {
+      "title": "ServerGate",
+      "description": "Unreadable SHA-256 verification hashes for server-authorized atomic batches.",
+      "type": "object",
+      "properties": {
+        "keyHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "vaultKeyHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "dataVaultHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastTicketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["keyHash", "vaultKeyHash", "dataVaultHash", "createdAt", "updatedAt", "lastTicketId"]
+    },
+    "ServerTicket": {
+      "title": "ServerTicket",
+      "description": "Write-only one-time proof document verified atomically via getAfter in writeBatch.",
+      "type": "object",
+      "properties": {
+        "proof": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["proof", "targetId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public branding settings (main) and non-sensitive initialization flag (meta)."
+    },
+    "/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/PublicCharacter" },
+      "description": "Publicly visible AI characters synced for all visitors."
+    },
+    "/character_vault/{dataVaultId}/items/{characterId}": {
+      "schema": { "$ref": "#/entities/AdminCharacter" },
+      "description": "Private admin character store including hidden items, protected by SHA-256 vault gate."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Uploaded character portraits, logos, and background media manifests served via /api/media/:id."
+    },
+    "/media/{mediaId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "Chunked payload parts for larger GIF/MP4/WebM background media assets."
+    },
+    "/admin_vault/{vaultKey}": {
+      "schema": { "$ref": "#/entities/AdminVault" },
+      "description": "Private server-only admin credentials and dataVaultId, protected by SHA-256 vault key gate."
+    },
+    "/server_gate/{gateId}": {
+      "schema": { "$ref": "#/entities/ServerGate" },
+      "description": "Unreadable SHA-256 gate hashes initialized once and rotatable only via atomic server proof."
+    },
+    "/server_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/ServerTicket" },
+      "description": "Unreadable one-time server write proof tickets validated atomically in batches."
+    }
+  }
+}

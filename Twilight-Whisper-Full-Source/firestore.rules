@@ -1,0 +1,370 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Primitives & Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'kaiyeuminh@gmail.com';
+    }
+
+    function gateDoc() {
+      return get(/databases/$(database)/documents/server_gate/proof_v2).data;
+    }
+
+    function gateExists() {
+      return exists(/databases/$(database)/documents/server_gate/proof_v2);
+    }
+
+    function isValidVaultKey(vaultKey) {
+      return isValidId(vaultKey)
+        && gateExists()
+        && hashing.sha256(vaultKey).toHexString() == gateDoc().vaultKeyHash;
+    }
+
+    function isValidDataVault(dataVaultId) {
+      return isValidId(dataVaultId)
+        && gateExists()
+        && hashing.sha256(dataVaultId).toHexString() == gateDoc().dataVaultHash;
+    }
+
+    function isValidTicketData(ticketData, expectedTargetId) {
+      return ticketData.createdAt == request.time
+        && ticketData.targetId == expectedTargetId
+        && hashing.sha256(ticketData.proof).toHexString() == gateDoc().keyHash;
+    }
+
+    function isValidServerBatch(ticketId, expectedTargetId) {
+      return isValidId(ticketId)
+        && gateExists()
+        && existsAfter(/databases/$(database)/documents/server_tickets/$(ticketId))
+        && isValidTicketData(
+          getAfter(/databases/$(database)/documents/server_tickets/$(ticketId)).data,
+          expectedTargetId
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidRoleplayLinks(links) {
+      return links is list
+        && links.size() <= 10
+        && (
+          links.size() == 0
+          || (
+            links[0] is map
+            && links[0].keys().hasAll(['label', 'url'])
+            && links[0].keys().hasOnly(['label', 'url'])
+            && links[0].label is string && links[0].label.size() >= 1 && links[0].label.size() <= 80
+            && links[0].url is string && links[0].url.size() >= 1 && links[0].url.size() <= 500
+          )
+        );
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['title', 'subtitle', 'slogan', 'introduction', 'logoUrl', 'updatedAt', 'lastTicketId'])
+        && data.keys().hasOnly(['title', 'subtitle', 'slogan', 'introduction', 'logoUrl', 'updatedAt', 'lastTicketId'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.subtitle is string && data.subtitle.size() <= 120
+        && data.slogan is string && data.slogan.size() <= 240
+        && data.introduction is string && data.introduction.size() <= 3000
+        && data.logoUrl is string && data.logoUrl.size() <= 500
+        && data.updatedAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidSiteMeta(data) {
+      return data.keys().hasAll(['adminConfigured', 'updatedAt', 'lastTicketId'])
+        && data.keys().hasOnly(['adminConfigured', 'updatedAt', 'lastTicketId'])
+        && data.adminConfigured is bool
+        && data.updatedAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidPublicCharacter(data) {
+      return data.keys().hasAll(['name', 'genre', 'summary', 'story', 'imageUrl', 'roleplayLinks', 'isPinned', 'isVisible', 'createdAt', 'updatedAt', 'lastTicketId'])
+        && data.keys().hasOnly(['name', 'genre', 'summary', 'story', 'imageUrl', 'roleplayLinks', 'isPinned', 'isVisible', 'createdAt', 'updatedAt', 'lastTicketId'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 80
+        && data.summary is string && data.summary.size() <= 600
+        && data.story is string && data.story.size() <= 25000
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && isValidRoleplayLinks(data.roleplayLinks)
+        && data.isPinned is bool
+        && data.isVisible is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidAdminCharacter(data) {
+      return data.keys().hasAll(['name', 'genre', 'summary', 'story', 'imageUrl', 'roleplayLinks', 'isPinned', 'isHidden', 'isDeleted', 'createdAt', 'updatedAt', 'lastTicketId'])
+        && data.keys().hasOnly(['name', 'genre', 'summary', 'story', 'imageUrl', 'roleplayLinks', 'isPinned', 'isHidden', 'isDeleted', 'createdAt', 'updatedAt', 'lastTicketId'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 80
+        && data.summary is string && data.summary.size() <= 600
+        && data.story is string && data.story.size() <= 25000
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && isValidRoleplayLinks(data.roleplayLinks)
+        && data.isPinned is bool
+        && data.isHidden is bool
+        && data.isDeleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidThemeBackground(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll([
+          'mediaType', 'mediaUrl', 'fallbackImageUrl', 'brightness', 'blur',
+          'overlayOpacity', 'positionX', 'positionY', 'sizeMode', 'scale',
+          'motionEnabled', 'showButterflies', 'showMusicNotes', 'showLightParticles', 'effectSpeed'
+        ])
+        && cfg.keys().hasOnly([
+          'mediaType', 'mediaUrl', 'fallbackImageUrl', 'brightness', 'blur',
+          'overlayOpacity', 'positionX', 'positionY', 'sizeMode', 'scale',
+          'motionEnabled', 'showButterflies', 'showMusicNotes', 'showLightParticles', 'effectSpeed'
+        ])
+        && cfg.mediaType is string && cfg.mediaType in ['none', 'image', 'video']
+        && cfg.mediaUrl is string && cfg.mediaUrl.size() <= 500
+        && cfg.fallbackImageUrl is string && cfg.fallbackImageUrl.size() <= 500
+        && cfg.brightness is int && cfg.brightness >= 30 && cfg.brightness <= 150
+        && cfg.blur is int && cfg.blur >= 0 && cfg.blur <= 100
+        && cfg.overlayOpacity is int && cfg.overlayOpacity >= 0 && cfg.overlayOpacity <= 90
+        && cfg.positionX is int && cfg.positionX >= 0 && cfg.positionX <= 100
+        && cfg.positionY is int && cfg.positionY >= 0 && cfg.positionY <= 100
+        && cfg.sizeMode is string && cfg.sizeMode in ['cover', 'contain']
+        && cfg.scale is int && cfg.scale >= 100 && cfg.scale <= 160
+        && cfg.motionEnabled is bool
+        && cfg.showButterflies is bool
+        && cfg.showMusicNotes is bool
+        && cfg.showLightParticles is bool
+        && cfg.effectSpeed is int && cfg.effectSpeed >= 40 && cfg.effectSpeed <= 200;
+    }
+
+    function isValidBackgroundSettings(data) {
+      return data.keys().hasAll(['light', 'dark', 'updatedAt', 'lastTicketId'])
+        && data.keys().hasOnly(['light', 'dark', 'updatedAt', 'lastTicketId'])
+        && isValidThemeBackground(data.light)
+        && isValidThemeBackground(data.dark)
+        && data.updatedAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['mimeType', 'dataBase64', 'sizeBytes', 'isPublic', 'createdAt', 'lastTicketId'])
+        && data.keys().hasOnly(['mimeType', 'dataBase64', 'chunkCount', 'sizeBytes', 'isPublic', 'createdAt', 'lastTicketId'])
+        && data.mimeType is string && data.mimeType in ['image/webp', 'image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm']
+        && data.dataBase64 is string && data.dataBase64.size() <= 650000
+        && (!('chunkCount' in data) || (data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 16))
+        && data.sizeBytes is int && data.sizeBytes >= 16 && data.sizeBytes <= 7000000
+        && data.isPublic is bool
+        && data.createdAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidMediaChunk(data) {
+      return data.keys().hasAll(['index', 'dataBase64', 'createdAt', 'lastTicketId'])
+        && data.keys().hasOnly(['index', 'dataBase64', 'createdAt', 'lastTicketId'])
+        && data.index is int && data.index >= 0 && data.index < 16
+        && data.dataBase64 is string && data.dataBase64.size() >= 4 && data.dataBase64.size() <= 650000
+        && data.createdAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidAdminVault(data) {
+      return data.keys().hasAll(['username', 'passwordHash', 'passwordSalt', 'dataVaultId', 'updatedAt', 'lastTicketId'])
+        && data.keys().hasOnly(['username', 'passwordHash', 'passwordSalt', 'dataVaultId', 'updatedAt', 'lastTicketId'])
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 64
+        && data.passwordHash is string && data.passwordHash.size() >= 64 && data.passwordHash.size() <= 256
+        && data.passwordSalt is string && data.passwordSalt.size() >= 16 && data.passwordSalt.size() <= 128
+        && isValidId(data.dataVaultId) && data.dataVaultId.size() >= 32
+        && data.updatedAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidGateDoc(data) {
+      return data.keys().hasAll(['keyHash', 'vaultKeyHash', 'dataVaultHash', 'createdAt', 'updatedAt', 'lastTicketId'])
+        && data.keys().hasOnly(['keyHash', 'vaultKeyHash', 'dataVaultHash', 'createdAt', 'updatedAt', 'lastTicketId'])
+        && data.keyHash is string && data.keyHash.size() >= 32 && data.keyHash.size() <= 128
+        && data.vaultKeyHash is string && data.vaultKeyHash.size() >= 32 && data.vaultKeyHash.size() <= 128
+        && data.dataVaultHash is string && data.dataVaultHash.size() >= 32 && data.dataVaultHash.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidId(data.lastTicketId);
+    }
+
+    function isValidServerTicket(data) {
+      return data.keys().hasAll(['proof', 'targetId', 'createdAt'])
+        && data.keys().hasOnly(['proof', 'targetId', 'createdAt'])
+        && data.proof is string && data.proof.size() >= 32 && data.proof.size() <= 128
+        && isValidId(data.targetId)
+        && data.createdAt == request.time
+        && gateExists()
+        && hashing.sha256(data.proof).toHexString() == gateDoc().keyHash;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Startup connectivity check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Public site branding, non-sensitive initialization meta, and background configuration
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'main' || settingId == 'meta' || settingId == 'backgrounds');
+      allow list: if false;
+      allow create: if isValidId(settingId) && (
+        (settingId == 'main' && isValidSiteSettings(incoming()) && (isAdmin() || isValidServerBatch(incoming().lastTicketId, 'main')))
+        || (settingId == 'meta' && isValidSiteMeta(incoming()) && (isAdmin() || isValidServerBatch(incoming().lastTicketId, 'meta')))
+        || (settingId == 'backgrounds' && isValidBackgroundSettings(incoming()) && (isAdmin() || isValidServerBatch(incoming().lastTicketId, 'backgrounds')))
+      );
+      allow update: if isValidId(settingId) && (
+        (
+          settingId == 'main'
+          && isValidSiteSettings(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'slogan', 'introduction', 'logoUrl', 'updatedAt', 'lastTicketId'])
+          && (isAdmin() || isValidServerBatch(incoming().lastTicketId, 'main'))
+        )
+        || (
+          settingId == 'meta'
+          && isValidSiteMeta(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['adminConfigured', 'updatedAt', 'lastTicketId'])
+          && (isAdmin() || isValidServerBatch(incoming().lastTicketId, 'meta'))
+        )
+        || (
+          settingId == 'backgrounds'
+          && isValidBackgroundSettings(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['light', 'dark', 'updatedAt', 'lastTicketId'])
+          && (isAdmin() || isValidServerBatch(incoming().lastTicketId, 'backgrounds'))
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Public AI character archive (strictly visible characters only)
+    match /characters/{characterId} {
+      allow get: if isValidId(characterId) && (isAdmin() || (resource != null && existing().isVisible == true));
+      allow list: if existing().isVisible == true || isAdmin();
+      allow create: if isValidId(characterId)
+        && isValidPublicCharacter(incoming())
+        && incoming().createdAt == request.time
+        && (isAdmin() || isValidServerBatch(incoming().lastTicketId, characterId));
+      allow update: if isValidId(characterId)
+        && isValidPublicCharacter(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'genre', 'summary', 'story', 'imageUrl', 'roleplayLinks', 'isPinned', 'isVisible', 'updatedAt', 'lastTicketId'])
+        && (isAdmin() || isValidServerBatch(incoming().lastTicketId, characterId));
+      allow delete: if isValidId(characterId) && isAdmin();
+    }
+
+    // Private Admin Character Vault (includes hidden/all characters)
+    match /character_vault/{dataVaultId}/items/{characterId} {
+      allow get: if isValidId(dataVaultId) && isValidId(characterId) && (isAdmin() || isValidDataVault(dataVaultId));
+      allow list: if isValidId(dataVaultId) && (isAdmin() || isValidDataVault(dataVaultId));
+      allow create: if isValidId(dataVaultId)
+        && isValidId(characterId)
+        && isValidAdminCharacter(incoming())
+        && incoming().createdAt == request.time
+        && (isAdmin() || (isValidDataVault(dataVaultId) && isValidServerBatch(incoming().lastTicketId, characterId)));
+      allow update: if isValidId(dataVaultId)
+        && isValidId(characterId)
+        && isValidAdminCharacter(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'genre', 'summary', 'story', 'imageUrl', 'roleplayLinks', 'isPinned', 'isHidden', 'isDeleted', 'updatedAt', 'lastTicketId'])
+        && (isAdmin() || (isValidDataVault(dataVaultId) && isValidServerBatch(incoming().lastTicketId, characterId)));
+      allow delete: if isValidId(dataVaultId) && isValidId(characterId) && isAdmin();
+    }
+
+    // Uploaded Media Assets (portraits, logos, and background images/GIFs/videos)
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId) && resource != null && existing().isPublic == true;
+      allow list: if false;
+      allow create: if isValidId(mediaId)
+        && isValidMediaAsset(incoming())
+        && (isAdmin() || isValidServerBatch(incoming().lastTicketId, mediaId));
+      allow update, delete: if false;
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(mediaId)
+          && isValidId(chunkId)
+          && exists(/databases/$(database)/documents/media/$(mediaId))
+          && get(/databases/$(database)/documents/media/$(mediaId)).data.isPublic == true;
+        allow list: if false;
+        allow create: if isValidId(mediaId)
+          && isValidId(chunkId)
+          && isValidMediaChunk(incoming())
+          && (isAdmin() || isValidServerBatch(incoming().lastTicketId, mediaId));
+        allow update, delete: if false;
+      }
+    }
+
+    // Private Admin Credential Vault
+    match /admin_vault/{vaultKey} {
+      allow get: if isValidId(vaultKey) && (isAdmin() || isValidVaultKey(vaultKey));
+      allow list: if false;
+      allow create: if isValidId(vaultKey)
+        && isValidAdminVault(incoming())
+        && (isAdmin() || isValidServerBatch(incoming().lastTicketId, vaultKey));
+      allow update: if isValidId(vaultKey)
+        && isValidAdminVault(incoming())
+        && incoming().dataVaultId == existing().dataVaultId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'passwordHash', 'passwordSalt', 'updatedAt', 'lastTicketId'])
+        && (isAdmin() || (isValidVaultKey(vaultKey) && isValidServerBatch(incoming().lastTicketId, vaultKey)));
+      allow delete: if false;
+    }
+
+    // Unreadable Server Gate (bootstrap once, rotate only with valid server proof)
+    match /server_gate/{gateId} {
+      allow read: if false;
+      allow create: if gateId == 'proof_v2'
+        && !exists(/databases/$(database)/documents/server_gate/proof_v2)
+        && isValidGateDoc(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if gateId == 'proof_v2'
+        && isValidGateDoc(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().dataVaultHash == existing().dataVaultHash
+        && incoming().diff(existing()).affectedKeys().hasOnly(['keyHash', 'vaultKeyHash', 'updatedAt', 'lastTicketId'])
+        && (isAdmin() || isValidServerBatch(incoming().lastTicketId, 'proof_v2'));
+      allow delete: if false;
+    }
+
+    // Unreadable One-Time Server Write Proof Tickets
+    match /server_tickets/{ticketId} {
+      allow read: if false;
+      allow create: if isValidId(ticketId) && isValidServerTicket(incoming());
+      allow update, delete: if false;
+    }
+  }
+}
